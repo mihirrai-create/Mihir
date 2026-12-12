@@ -39,6 +39,7 @@ export default function Home() {
   const [activeFile, setActiveFile] = useState(0);
   const [sidebar, setSidebar] = useState(true);
   const [copied, setCopied] = useState(false);
+  const [editMode, setEditMode] = useState(true);
 
   useEffect(() => {
     try {
@@ -59,7 +60,7 @@ export default function Home() {
     const next = [...messages, { role: "user" as const, content: value }];
     setMessages(next); setInput(""); setBusy(true); setError(""); setDeck(null);
     try {
-      const res = await fetch("/api/assistant", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode, messages: next }) });
+      const res = await fetch("/api/assistant", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode, messages: next, project: mode === "build" ? project : null }) });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Request failed");
       if (mode === "build") {
@@ -77,7 +78,7 @@ export default function Home() {
     finally { setBusy(false); }
   }
 
-  function newChat() { setMessages([]); setProject(null); setDeck(null); setError(""); }
+  function newChat() { setMessages([]); setProject(null); setDeck(null); setError(""); setEditMode(true); }
   async function exportZip() {
     if (!project) return;
     const zip = new JSZip();
@@ -133,7 +134,7 @@ export default function Home() {
         </div>
         {error && <div className="error">{error}</div>}
         {deck && <section className="result-panel"><div className="panel-head"><div><span className="eyebrow">PRESENTATION READY</span><h2>{deck.title}</h2></div><button className="primary small" onClick={exportPptx}><Download size={15}/> Export PPTX</button></div><p className="sub">{deck.subtitle}</p><div className="slide-grid">{deck.slides.map((s,i)=><article className="slide-card" key={i}><span>SLIDE {String(i+1).padStart(2,"0")}</span><h3>{s.title}</h3><ul>{s.bullets.map((b,j)=><li key={j}>{b}</li>)}</ul></article>)}</div></section>}
-        {project && <section className="result-panel"><div className="panel-head"><div><span className="eyebrow">PROJECT GENERATED</span><h2>{project.name}</h2><p className="sub">{project.summary}</p></div><button className="primary small" onClick={exportZip}><Download size={15}/> Download ZIP</button></div><div className="file-layout"><div className="file-list">{project.files.map((f,i)=><button key={f.path} className={activeFile===i?"file-active":""} onClick={()=>setActiveFile(i)}><FileText size={14}/>{f.path}</button>)}</div><div className="file-view"><div className="file-toolbar"><span>{project.files[activeFile]?.path}</span><button className="icon-btn" onClick={copyFile}>{copied?<Check size={15}/>:<Copy size={15}/>}</button></div><pre><code>{project.files[activeFile]?.content}</code></pre></div></div></section>}
+        {project && <section className="result-panel"><div className="panel-head"><div><span className="eyebrow">PROJECT GENERATED</span><h2>{project.name}</h2><p className="sub">{project.summary}</p></div><button className="primary small" onClick={exportZip}><Download size={15}/> Download ZIP</button></div><div className="file-layout"><div className="file-list">{project.files.map((f,i)=><button key={f.path} className={activeFile===i?"file-active":""} onClick={()=>setActiveFile(i)}><FileText size={14}/>{f.path}</button>)}</div><div className="file-view"><div className="file-toolbar"><span>{project.files[activeFile]?.path}</span><span className="sub">{editMode ? "LIVE EDITING" : "READ ONLY"}</span><button className="icon-btn" onClick={()=>setEditMode(v=>!v)} title="Toggle editing">{editMode ? "View" : "Edit"}</button><button className="icon-btn" onClick={copyFile}>{copied?<Check size={15}/>:<Copy size={15}/>}</button></div>{editMode ? <textarea className="code-editor" spellCheck={false} value={project.files[activeFile]?.content || ""} onChange={e=>setProject(p=>p?({...p,files:p.files.map((f,i)=>i===activeFile?({...f,content:e.target.value}):f)}):p)} /> : <pre><code>{project.files[activeFile]?.content}</code></pre>}</div></div></section>}
         <div className="composer"><div className="composer-top"><span><Sparkles size={14}/> MIRA AI</span><span>{mode === "build" ? "MULTI-FILE BUILD" : mode === "slides" ? "SLIDE GENERATION" : "CONTEXT-AWARE CHAT"}</span></div><textarea value={input} onChange={e=>setInput(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send();}}} placeholder={mode==="build"?"Describe the app you want to build...":mode==="slides"?"Describe your presentation topic...":"Ask MIRA anything..."} rows={3}/><div className="composer-bottom"><span>Enter to send · Shift + Enter for new line</span><div className="composer-actions"><button className="icon-btn" title="Export assistant responses as Word" onClick={exportDocx}><FileText size={17}/></button><button className="send-btn" disabled={busy||!input.trim()} onClick={()=>send()}>{busy?<Loader2 className="spin" size={17}/>:<Send size={17}/>}<span>Send</span></button></div></div></div>
         <footer>AI can make mistakes. Review important information and generated code before use.</footer>
       </div>
